@@ -49,6 +49,8 @@
 
 #define VOXEL_SCALE_FACTOR 1.8
 
+#define MIN_LIFT_HEIGHT 0.15
+
 
 
 static const rclcpp::Logger LOGGER = rclcpp::get_logger("mtc_tutorial");
@@ -686,16 +688,36 @@ mtc::Task MTCTaskNode::createTask()
 
 
     {
-      auto stage = std::make_unique<mtc::stages::MoveRelative>("lift object", cartesian_planner);
-      stage->properties().configureInitFrom(mtc::Stage::PARENT, { "group" });
-      stage->properties().set("marker_ns", "lift_object");
-      stage->setIKFrame(hand_frame);
-      stage->setMinMaxDistance(0.0, 0.25);
-      geometry_msgs::msg::Vector3Stamped direction;
-      direction.header.frame_id = world_frame;
-      direction.vector.z = 1.0;
-      stage->setDirection(direction);
-      pick->insert(std::move(stage));
+      auto lift = std::make_unique<mtc::Fallbacks>("lift object");
+      constexpr double max_height = 0.25;
+      auto add_lift = [&](int dx_mm, int dy_mm) {
+        const double dx = dx_mm / 1000.0;
+        const double dy = dy_mm / 1000.0;
+        const double length = std::hypot(dx, dy, max_height);
+        auto stage = std::make_unique<mtc::stages::MoveRelative>(
+            "lift (world dx=" + std::to_string(dx_mm) + ", dy=" + std::to_string(dy_mm) + " mm)",
+            cartesian_planner);
+        stage->restrictDirection(mtc::PropagatingEitherWay::FORWARD);
+        stage->setGroup(arm_group_name);
+        stage->setIKFrame(hand_frame);
+        stage->properties().set("marker_ns", "lift_object");
+        // MoveRelative measures distance along the line; require MIN_LIFT_HEIGHT in world z.
+        stage->setMinMaxDistance(MIN_LIFT_HEIGHT * (length / max_height), length);
+        geometry_msgs::msg::Vector3Stamped direction;
+        direction.header.frame_id = world_frame;
+        direction.vector.x = dx;
+        direction.vector.y = dy;
+        direction.vector.z = max_height;
+        stage->setDirection(direction);
+        lift->add(std::move(stage));
+      };
+      add_lift(0, 0);
+      for (int offset_mm : { 25, 50 })
+        for (int x : { 0, -1, 1 })
+          for (int y : { 0, -1, 1 })
+            if (x != 0 || y != 0)
+              add_lift(x * offset_mm, y * offset_mm);
+      pick->insert(std::move(lift));
     }
 
     task.add(std::move(pick));

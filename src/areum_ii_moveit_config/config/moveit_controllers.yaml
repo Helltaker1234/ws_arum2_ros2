@@ -10,6 +10,7 @@ trajectory_execution:
 moveit_controller_manager: moveit_simple_controller_manager/MoveItSimpleControllerManager
 
 moveit_simple_controller_manager:
+  allow_failure: true
   controller_names:
     - areumii_arm_l_controller
     - areumii_arm_r_controller
@@ -46,11 +47,10 @@ moveit_simple_controller_manager:
       - gripper_left_finger_joint_L
     action_ns: gripper_cmd
     default: true
-    allow_failure: true
+    
   areumii_gripper_r_controller:
     type: GripperCommand
     joints:
       - gripper_left_finger_joint_R
     action_ns: gripper_cmd
     default: true
-    allow_failure: true

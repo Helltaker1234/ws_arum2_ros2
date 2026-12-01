@@ -593,7 +593,11 @@ mtc::Task MTCTaskNode::createTask()
   }
 
   {
-    auto stage = std::make_unique<mtc::stages::Connect>("move to pick", mtc::stages::Connect::GroupPlannerVector{ { arm_group_name, sampling_planner } });
+    auto stage = std::make_unique<mtc::stages::Connect>(
+        "move to pick", mtc::stages::Connect::GroupPlannerVector{
+                            { arm_group_name, sampling_planner },
+                            { hand_group_name, interpolation_planner } });
+    stage->setProperty("merge_mode", mtc::stages::Connect::SEQUENTIAL);
     stage->setTimeout(5.0);
     stage->properties().configureInitFrom(mtc::Stage::PARENT);
     task.add(std::move(stage));
